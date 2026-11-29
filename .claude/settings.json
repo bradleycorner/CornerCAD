@@ -236,7 +236,24 @@
       "mcp__cornercad-com__wp_update_plugin",
       "mcp__cornercad-com__wp_update_site_style",
       "mcp__cornercad-com__wp_update_theme",
-      "mcp__cornercad-com__wp_update_seo"
+      "mcp__cornercad-com__wp_update_seo",
+      "mcp__uclc__mcp_undo_change",
+      "mcp__uclc__wc_delete_coupon",
+      "mcp__uclc__wc_save_coupon",
+      "mcp__uclc__wc_save_variation",
+      "mcp__uclc__wc_set_product_attributes",
+      "mcp__uclc__wp_create_note",
+      "mcp__uclc__wp_delete_note",
+      "mcp__uclc__wp_edit_blocks",
+      "mcp__uclc__wp_edit_menu",
+      "mcp__uclc__wp_moderate_comments",
+      "mcp__uclc__wp_open_template",
+      "mcp__uclc__wp_preview_link",
+      "mcp__uclc__wp_restore_revision",
+      "mcp__uclc__wp_site_maintenance",
+      "mcp__uclc__wp_update_note",
+      "mcp__uclc__wp_update_seo",
+      "mcp__uclc__wp_update_site_style"
     ]
   }
 }
