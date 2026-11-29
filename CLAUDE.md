@@ -88,7 +88,13 @@ verified from `crontab -l` 2026-09-25 — it was every 5 when this section was f
 ```bash
 cd /home1/cornerfa/public_html/cornercad && date >> cron-test.log && /opt/cpanel/ea-php83/root/usr/bin/php /usr/local/bin/wp cron event run --due-now >> cron-test.log 2>&1
 ```
-WARNING: **never go back to a curl-based cron.** cornercad.com sits behind **Cloudflare**, which
+⚠️ **Observed 2026-11-28: cornercad.com answers `Server: Apache` with no `cf-*` headers** — it is
+no longer behind Cloudflare. Bradley had Bluehost turn caching off **months earlier** (suspected
+Apple Pay issues); exactly when the CDN dropped off is not recorded. uniquecreationsbylisac.com
+still answers through Cloudflare (`cf-cache-status: HIT`) even though its Bluehost caching control
+shows off. The warning below still applies — if the CDN comes back, so does the bot challenge.
+
+WARNING: **never go back to a curl-based cron.** cornercad.com sat behind **Cloudflare**, which
 bot-challenges the request — that silently killed WP-Cron for weeks and deadlocked Action Scheduler
 with 477 orphaned claims. Side effect of the cron cadence: actions can sit up to 21 minutes past
 due, so WooCommerce's "past-due action" banner appears intermittently and is **cosmetic**.
