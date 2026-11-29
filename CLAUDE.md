@@ -32,9 +32,13 @@ Applies to every agent (Claude Code, Cursor, Codex) and every site in this repo.
   everything on it is in `main`. Don't build on it.
 
 ## Operating protocol
-Three MCP servers, split by job:
-- **`woocommerce`** (9 tools) — products and orders. The only way to read orders.
-- **`cornercad-com`** (43 tools) — pages, blocks, media, terms, options, users.
+**Updated 2026-11-28:** one AI Engine Pro server per site — **`cornercad-com`** (126 tools),
+**`fcmc-dev`** (138), **`uclc`** (126) — each covering pages, blocks, media, terms, options, users
+**and** products/orders via its `wc_*` tools. The separate **`woocommerce`**, **`woocommerce-uclc`**,
+**`woocommerce-staging`** and **`cornercad-staging`** entries were removed: WooCommerce 11.3 dropped its
+built-in MCP endpoint, and the staging install is gone. The bullets below are historical.
+- ~~**`woocommerce`** (9 tools) — products and orders.~~ Removed 2026-11-28; use `wc_*` on `cornercad-com`.
+- **`cornercad-com`** — pages, blocks, media, terms, options, users, products, orders.
 - **Square** (official connector, `get_service_info` / `get_type_info` / `make_api_request`) —
   reads and writes the Square catalog directly. Verified working 2026-08-24 (renamed an item and
   repriced five variations). ⚠️ **Always pass `sparse_update: true`** on `batchUpdateObjects` — a
