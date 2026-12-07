@@ -569,8 +569,17 @@ The Custom Work page (`/custom-work/`, page 68) used to be a `mailto:` button. I
 - **Left as-is:** MySQL 5.7 (host's call), persistent object cache (not on shared hosting), Bluehost
   browser-cache / Cloudflare / concatenation / critical-CSS suggestions (Boost covers most),
   MonsterInsights ecommerce (paid).
-- **Found, not touched:** a second WordPress install at `public_html/website_14e4a69e` whose siteurl is
-  also `https://cornercad.com` (live site runs from `public_html/cornercad`). Decide whether to delete.
+- ~~**Found, not touched:** a second WordPress install at `public_html/website_14e4a69e`… Decide whether to
+  delete.~~ 🚨 **WRONG — that IS the live site.** `public_html/cornercad` is a **symlink** to
+  `website_14e4a69e/`, and cPanel's docroot for cornercad.com and cornercadworks.com is `website_14e4a69e`
+  (verified over SSH 2026-12-07). There is only one install. **Never delete `website_14e4a69e`.**
+- [ ] **No HTTP→HTTPS redirect** (found 2026-12-07). `.htaccess` has no rule and cPanel's `ssl_redirect`
+  is unset for cornercad.com (also uniquecreationsbylisac.com and firstcoastmiataclub.org; it IS set on
+  cornerfamily.com, genealogy, blog.bradleycorner.com). WordPress only redirects some URLs (home with a
+  query, wp-login), so `http://cornercad.com/catalog/`, `/cart/` and static files answer **200 over http**,
+  and Boost caches the http copy. Fix: cPanel → Domains → **Force HTTPS Redirect** per domain (preferred
+  over a hand rule in `.htaccess`, which the Newfold manager rewrites). Verify with
+  `curl -sS -o /dev/null -w '%{http_code} %{redirect_url}\n' http://cornercad.com/catalog/` → `301 https://…`.
 - uniquecreationsbylisac.com is a separate install (`public_html/website_b895229c`, different IP) —
   theme/plugin changes here cannot affect it.
 
