@@ -248,6 +248,48 @@ Writes, added to `permissions.ask` before first use: `sclegn_post` (**defaults t
 WordPress posts. At gating time `sclegn_list_accounts` returned `[]` — no network connected yet.
 Rules now total **187**.
 
+**2026-11-28 — AI Engine Pro 3.9.x added 35 tools; 21 writers gated on `fcmc-dev` + `cornercad-com`.**
+After updating FCMC to AI Engine Pro 3.9.7 and restarting, `fcmc-dev` advertised 35 new tools, **none
+gated**. `cornercad-com` already had the same set (seen in the pre-restart tool list) — so cornercad.com,
+the live store, had been running them **ungated** since its own update.
+- Gated (writes): `mcp_undo_change`, `wc_delete_coupon`, `wc_save_coupon`, `wc_save_variation`,
+  `wc_set_product_attributes`, `wp_create_note`, `wp_update_note`, `wp_delete_note`, `wp_edit_blocks`,
+  `wp_edit_menu`, `wp_edit_widgets`, `wp_install_plugin`, `wp_install_theme`, `wp_update_plugin`,
+  `wp_update_theme`, `wp_update_site_style`, `wp_moderate_comments`, `wp_restore_revision`,
+  `wp_site_maintenance` (flush cache/permalinks, run cron), `wp_open_template` (copies a theme template
+  into the DB), `wp_preview_link` (`share: true` mints a public no-login link).
+- Ungated (reads, schemas checked): `mcp_list_changes`, `wc_list_coupons`, `wc_list_variations`,
+  `wp_db_autoload`, `wp_db_describe`, `wp_db_tables`, `wp_get_blocks`, `wp_get_diagnostics`,
+  `wp_get_menus`, `wp_get_rendered`, `wp_get_revisions`, `wp_get_site_style`, `wp_get_templates`,
+  `wp_get_widgets`.
+- ⚠️ **`uclc` NOT done** — its live list did not show these tools this session, so the names are
+  unverified there. Re-audit when Lisa's AI Engine updates.
+
+Rules now total **229**.
+
+**2026-11-28 (later) — direct `tools/list` on all three, every writer checked.**
+| Server | Tools | Notes |
+|---|---|---|
+| `fcmc-dev` | **138** | full 3.9.7 set + Social Engine (8) + Database module (`wp_db_query`/`_autoload`/`_describe`/`_tables`); no `wp_*_seo` (no Yoast) |
+| `cornercad-com` | **126** | no Database module (deliberate), no Social Engine MCP, no widgets tools (block theme) |
+| `uclc` | **98** | AI Engine Pro still **3.8.3** — lacks the 35 tools added in 3.9.x; has `wp_get_seo`/`wp_update_seo` (Yoast) |
+| `cornercad-staging` | — | 404, install dismantled; Bradley will delete the entry |
+
+Result: **no ungated write tool on any server** after adding `mcp__cornercad-com__wp_update_seo` (was
+missed). No write tool in `settings.local.json` `allow`. Note `fcmc-dev`'s MCP URL still uses
+`fcmc-dev.cornerfamily.com` and `uclc`'s still uses `.store` — both work. Rules now total **230**.
+**When uclc updates to 3.9.x, re-run this audit** — its 21 new writers need gating then.
+
+**2026-11-28 — uclc updated to AI Engine Pro 3.9.7; 17 writers gated.** The WP updater failed ("The
+plugin is at the latest version", while the update offer said 3.9.7). Installed by hand over SSH from
+the meowapps.com download zip (version checked inside the zip first; 3.8.3 moved to
+`~/backups/ai-engine-pro-3.8.3-20261128`). uclc now advertises **126** tools — the same set as
+`cornercad-com`. Gated before restart: `mcp_undo_change`, `wc_delete_coupon`, `wc_save_coupon`,
+`wc_save_variation`, `wc_set_product_attributes`, `wp_create_note`, `wp_update_note`, `wp_delete_note`,
+`wp_edit_blocks`, `wp_edit_menu`, `wp_moderate_comments`, `wp_open_template`, `wp_preview_link`,
+`wp_restore_revision`, `wp_site_maintenance`, `wp_update_site_style`, `wp_update_seo`. Re-verified:
+**no ungated write tool on any of the three servers.** Rules now total **247**.
+
 ### Standing rule
 Prefer typed tools. **Treat direct database/SQL access as a last resort for WRITES** — raw SQL
 bypasses draft → verify → publish, post revisions, and the git-mirrored block markup in

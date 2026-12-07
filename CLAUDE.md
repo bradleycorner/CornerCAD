@@ -32,9 +32,13 @@ Applies to every agent (Claude Code, Cursor, Codex) and every site in this repo.
   everything on it is in `main`. Don't build on it.
 
 ## Operating protocol
-Three MCP servers, split by job:
-- **`woocommerce`** (9 tools) — products and orders. The only way to read orders.
-- **`cornercad-com`** (43 tools) — pages, blocks, media, terms, options, users.
+**Updated 2026-11-28:** one AI Engine Pro server per site — **`cornercad-com`** (126 tools),
+**`fcmc-dev`** (138), **`uclc`** (126) — each covering pages, blocks, media, terms, options, users
+**and** products/orders via its `wc_*` tools. The separate **`woocommerce`**, **`woocommerce-uclc`**,
+**`woocommerce-staging`** and **`cornercad-staging`** entries were removed: WooCommerce 11.3 dropped its
+built-in MCP endpoint, and the staging install is gone. The bullets below are historical.
+- ~~**`woocommerce`** (9 tools) — products and orders.~~ Removed 2026-11-28; use `wc_*` on `cornercad-com`.
+- **`cornercad-com`** — pages, blocks, media, terms, options, users, products, orders.
 - **Square** (official connector, `get_service_info` / `get_type_info` / `make_api_request`) —
   reads and writes the Square catalog directly. Verified working 2026-08-24 (renamed an item and
   repriced five variations). ⚠️ **Always pass `sparse_update: true`** on `batchUpdateObjects` — a
@@ -60,7 +64,9 @@ WARNING: **use the hostname, not the IP.** The `cornerfa-ip` alias (`50.87.182.1
 identified the hostname as the fix, after 19 years of the IP working. It is a **jailshell**: `ps`
 shows almost nothing and many standard utilities are absent or restricted.
 
-Site root: `/home1/cornerfa/public_html/cornercad` (`~` = `/home1/cornerfa`).
+Site root: `/home1/cornerfa/public_html/cornercad` (`~` = `/home1/cornerfa`) — a **symlink** to
+`website_14e4a69e/`, which is cPanel's real docroot for cornercad.com and cornercadworks.com. One install,
+two names: **never delete `website_14e4a69e`** (go-live.md once called it a stray second install).
 
 ### WP-CLI — the only invocation that works
 ```bash
@@ -88,7 +94,13 @@ verified from `crontab -l` 2026-09-25 — it was every 5 when this section was f
 ```bash
 cd /home1/cornerfa/public_html/cornercad && date >> cron-test.log && /opt/cpanel/ea-php83/root/usr/bin/php /usr/local/bin/wp cron event run --due-now >> cron-test.log 2>&1
 ```
-WARNING: **never go back to a curl-based cron.** cornercad.com sits behind **Cloudflare**, which
+⚠️ **Observed 2026-11-28: cornercad.com answers `Server: Apache` with no `cf-*` headers** — it is
+no longer behind Cloudflare. Bradley had Bluehost turn caching off **months earlier** (suspected
+Apple Pay issues); exactly when the CDN dropped off is not recorded. uniquecreationsbylisac.com
+still answers through Cloudflare (`cf-cache-status: HIT`) even though its Bluehost caching control
+shows off. The warning below still applies — if the CDN comes back, so does the bot challenge.
+
+WARNING: **never go back to a curl-based cron.** cornercad.com sat behind **Cloudflare**, which
 bot-challenges the request — that silently killed WP-Cron for weeks and deadlocked Action Scheduler
 with 477 orphaned claims. Side effect of the cron cadence: actions can sit up to 21 minutes past
 due, so WooCommerce's "past-due action" banner appears intermittently and is **cosmetic**.
@@ -104,7 +116,11 @@ with `000`/timeout while Chrome loads the site fine. Diagnose from the **termina
 ```bash
 curl -sS -o /dev/null -w "%{http_code}\n" https://cornercad.com/
 ```
-Expect **307**.
+Expect **200** (verified 2026-12-07). Any HTTP status means the network path is fine; `000` is the
+failure. It read **307** until 2026-11-23: WooCommerce's *Geolocate (with page caching support)*
+customer location redirected every page to `?v=<hash>`. Fixed by setting
+`woocommerce_default_customer_address` = `base` (see `go-live.md` → Site hygiene). A 307 coming back
+means that setting was reverted.
 
 ## Platform state (verified 2026-07-30, after the site restore)
 
@@ -204,6 +220,14 @@ materials, $55/$67/$70), Engraved Slate Coaster (4 shape×pack). Hard constraint
   variation. Use distinct 3-letter suffixes (`-FDM`, `-MER`).
 - Converting an item to variable **deletes and recreates** the Woo product with a `-2` slug — reset
   the slug afterwards.
+  - **Not always.** Vanta Vase, 2026-11-23: the sync made a NEW variable product (6287) and left the
+    old simple one (265) published. 265 kept SKU `CAD-VAS-0009`, so the variation reusing it was
+    silently skipped (no log line). The new product also had no `wc_square_synced` term, so later
+    manual syncs ignored it, and the stock snippet never fixed its out-of-stock variations. Fix, in
+    order: trash the old product (`wp_trash_post`; `wp post delete` refuses without `--force`),
+    `Handlers\Product::set_synced_with_square()` on the new one, sync again. Then set the slug, and
+    delete the old product's `_wp_old_slug`, or the old URL 301s to the trashed post.
+  - The Woo attribute label is the Square option's **name**, not its `display_name`.
 
 **Pricing model: return per printer-hour**, not margin percent — plate hours are the binding
 constraint. Wall Clock $45 / 2h09m = **$18.50/hr** is the benchmark. Vexel $55 = $13.30/hr. The

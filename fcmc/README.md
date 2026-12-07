@@ -74,6 +74,24 @@ source yet.
 The roster now defaults to **Current members** (active + grace); **All (complete history)** shows
 former members, and Needs-linking summarises them as "Plus N former members".
 
+## Member names and addresses — 2026-12-07
+
+- **Registration requires First / Last name** (My Account form only; checkout-created accounts get
+  the billing name from WooCommerce). A paid order also fills an account's *missing* name from the
+  billing name, and replaces a display name that is still the bare login. Never overwrites.
+- **Linking a household copies its address + phone onto the account's billing and shipping
+  address** — all-or-nothing per address (skipped if the account has any street for that type),
+  so a typed street is never spliced with household state/ZIP. An officer's Update on a linked
+  household does the same.
+- `wp fcmc adopt-addresses [--dry-run]` — backfill for accounts linked before that. Run
+  2026-12-07: 5 accounts filled (u:27, 28, 29, 30, 31).
+- **Duplicate trap:** the 2026-09-11 roster import made nameless `payment-only` households
+  ("Household #xxxxxxxx") from payments with just an email. The 10-04 legacy import created a
+  second household for the same person without noticing — Mike French's 2026 payment sat on
+  512 while his account read paid-through 2021. Fix in wp-admin: copy `paid_through` onto the
+  linked household and Update (that syncs the account), then trash the nameless one. The roster
+  has no merge control.
+
 ## Launch checklist
 
 State as of **2026-09-10**. Site still on `fcmc-dev.cornerfamily.com`; DNS repoint deliberately
