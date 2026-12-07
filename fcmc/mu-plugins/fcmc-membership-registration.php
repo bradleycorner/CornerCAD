@@ -240,6 +240,120 @@ add_filter( 'woocommerce_process_registration_errors', function ( $errors ) {
 	return $errors;
 } );
 
+/* -------------------------------------------------------------------------
+ * Member name (added 2026-12-07).
+ *
+ * WooCommerce's My Account registration form asks only for email + password,
+ * so members who registered there had no first/last name — the roster showed
+ * their login ("mightymcguy") instead. Two parts:
+ *
+ * 1. Required First / Last name on the My Account registration form. Validated
+ *    on woocommerce_process_registration_errors (My Account form only — an
+ *    account created at checkout already gets its name from the billing fields).
+ * 2. When a member's order is paid and their account still has no name, copy it
+ *    from the order's billing name. Never overwrites a name already on file.
+ * ---------------------------------------------------------------------- */
+
+add_action( 'woocommerce_register_form_start', function () {
+	// phpcs:disable WordPress.Security.NonceVerification -- re-displaying the member's own input after a failed submit.
+	$first = isset( $_POST['fcmc_first_name'] ) ? sanitize_text_field( wp_unslash( $_POST['fcmc_first_name'] ) ) : '';
+	$last  = isset( $_POST['fcmc_last_name'] ) ? sanitize_text_field( wp_unslash( $_POST['fcmc_last_name'] ) ) : '';
+	// phpcs:enable
+	?>
+	<p class="woocommerce-form-row woocommerce-form-row--first form-row form-row-first">
+		<label for="fcmc_first_name"><?php esc_html_e( 'First name', 'fcmc' ); ?>&nbsp;<span class="required" aria-hidden="true">*</span></label>
+		<input type="text" class="woocommerce-Input input-text" name="fcmc_first_name" id="fcmc_first_name" value="<?php echo esc_attr( $first ); ?>" autocomplete="given-name" required aria-required="true" />
+	</p>
+	<p class="woocommerce-form-row woocommerce-form-row--last form-row form-row-last">
+		<label for="fcmc_last_name"><?php esc_html_e( 'Last name', 'fcmc' ); ?>&nbsp;<span class="required" aria-hidden="true">*</span></label>
+		<input type="text" class="woocommerce-Input input-text" name="fcmc_last_name" id="fcmc_last_name" value="<?php echo esc_attr( $last ); ?>" autocomplete="family-name" required aria-required="true" />
+	</p>
+	<div class="clear"></div>
+	<?php
+} );
+
+add_filter( 'woocommerce_process_registration_errors', function ( $errors ) {
+	// phpcs:disable WordPress.Security.NonceVerification -- WooCommerce verified its own registration nonce before this filter.
+	$first = isset( $_POST['fcmc_first_name'] ) ? trim( sanitize_text_field( wp_unslash( $_POST['fcmc_first_name'] ) ) ) : '';
+	$last  = isset( $_POST['fcmc_last_name'] ) ? trim( sanitize_text_field( wp_unslash( $_POST['fcmc_last_name'] ) ) ) : '';
+	// phpcs:enable
+	if ( '' === $first || '' === $last ) {
+		$errors->add( 'fcmc_name_error', __( 'Please enter your first and last name.', 'fcmc' ) );
+	}
+	return $errors;
+} );
+
+/**
+ * Give a user a first/last name — only where they have none yet.
+ *
+ * Fills each empty name field, and replaces display_name only while it is still
+ * the bare login (WordPress's default), so a name the member chose is never
+ * touched.
+ *
+ * @param int    $user_id User ID.
+ * @param string $first   First name.
+ * @param string $last    Last name.
+ * @return bool True if anything changed.
+ */
+function fcmc_fill_missing_name( $user_id, $first, $last ) {
+	$user  = get_userdata( $user_id );
+	$first = trim( (string) $first );
+	$last  = trim( (string) $last );
+	if ( ! $user || ( '' === $first && '' === $last ) ) {
+		return false;
+	}
+
+	$update = array( 'ID' => $user->ID );
+	if ( '' === trim( $user->first_name ) && '' !== $first ) {
+		$update['first_name'] = $first;
+	}
+	if ( '' === trim( $user->last_name ) && '' !== $last ) {
+		$update['last_name'] = $last;
+	}
+	$full = trim( ( $update['first_name'] ?? $user->first_name ) . ' ' . ( $update['last_name'] ?? $user->last_name ) );
+	if ( '' !== $full && $user->display_name === $user->user_login ) {
+		$update['display_name'] = $full;
+	}
+
+	if ( count( $update ) === 1 ) {
+		return false; // Nothing missing.
+	}
+
+	return ! is_wp_error( wp_update_user( $update ) );
+}
+
+add_action( 'woocommerce_created_customer', function ( $customer_id ) {
+	// phpcs:disable WordPress.Security.NonceVerification
+	if ( ! isset( $_POST['fcmc_first_name'], $_POST['fcmc_last_name'] ) ) {
+		return; // Not the My Account form (e.g. created at checkout).
+	}
+	fcmc_fill_missing_name(
+		$customer_id,
+		sanitize_text_field( wp_unslash( $_POST['fcmc_first_name'] ) ),
+		sanitize_text_field( wp_unslash( $_POST['fcmc_last_name'] ) )
+	);
+	// phpcs:enable
+} );
+
+/**
+ * On a paid order, copy the billing name onto an account that has none.
+ *
+ * @param int $order_id Order ID.
+ */
+function fcmc_name_from_paid_order( $order_id ) {
+	$order = wc_get_order( $order_id );
+	if ( ! $order || ! $order->get_customer_id() ) {
+		return;
+	}
+	fcmc_fill_missing_name(
+		$order->get_customer_id(),
+		$order->get_billing_first_name(),
+		$order->get_billing_last_name()
+	);
+}
+add_action( 'woocommerce_order_status_processing', 'fcmc_name_from_paid_order' );
+add_action( 'woocommerce_order_status_completed', 'fcmc_name_from_paid_order' );
+
 function fcmc_save_account_fields( $user_id ) {
 	foreach ( fcmc_account_fields() as $key => $field ) {
 		if ( 'checkbox' === $field['type'] ) {

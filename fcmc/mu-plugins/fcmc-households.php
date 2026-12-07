@@ -166,9 +166,73 @@ function fcmc_household_claim( $household_id, $user_id ) {
 		update_user_meta( $user_id, 'fcmc_car_profiles', $h['cars'] );
 	}
 
+	fcmc_household_adopt_address( $household_id, $user_id );
+
 	if ( function_exists( 'fcmc_recompute_member' ) ) {
 		fcmc_recompute_member( $user_id );
 	}
+}
+
+/**
+ * Copy a household's mailing address and phone onto its linked account's
+ * WooCommerce billing AND shipping address — field by field, only where the
+ * account's field is empty (added 2026-12-07).
+ *
+ * Until this existed the claim copied member2/cars/dates but never the address,
+ * so every account linked to an imported household showed blank Customer
+ * billing/shipping addresses in wp-admin until the member checked out.
+ * Never overwrites: an address the member typed at checkout always wins.
+ *
+ * @param int  $household_id Household post ID.
+ * @param int  $user_id      User ID.
+ * @param bool $dry_run      Report what would be filled, write nothing.
+ * @return string[] The user meta keys that were (or would be) filled.
+ */
+function fcmc_household_adopt_address( $household_id, $user_id, $dry_run = false ) {
+	$h    = fcmc_household_get( $household_id );
+	$user = get_userdata( $user_id );
+	if ( ! $user || '' === trim( (string) $h['address'] ) ) {
+		return array(); // Nothing to copy — or no account to copy it to.
+	}
+
+	$values = array(
+		'first_name' => $user->first_name,
+		'last_name'  => $user->last_name,
+		'address_1'  => $h['address'],
+		'city'       => $h['city'],
+		'state'      => $h['state'],
+		'postcode'   => $h['zip'],
+		'country'    => 'US', // The club is in Florida; every imported address is US.
+	);
+
+	$filled = array();
+	foreach ( array( 'billing', 'shipping' ) as $type ) {
+		// All-or-nothing per address: if the member has any street on file for
+		// this type, leave the whole block alone — filling only the empty
+		// fields would splice the household's state/ZIP onto a different street.
+		if ( '' !== trim( (string) get_user_meta( $user_id, $type . '_address_1', true ) ) ) {
+			continue;
+		}
+		foreach ( $values as $field => $value ) {
+			$key   = $type . '_' . $field;
+			$value = trim( (string) $value );
+			if ( '' !== $value && '' === trim( (string) get_user_meta( $user_id, $key, true ) ) ) {
+				if ( ! $dry_run ) {
+					update_user_meta( $user_id, $key, $value );
+				}
+				$filled[] = $key;
+			}
+		}
+	}
+	$phone = trim( (string) $h['member1_phone'] );
+	if ( '' !== $phone && '' === trim( (string) get_user_meta( $user_id, 'billing_phone', true ) ) ) {
+		if ( ! $dry_run ) {
+			update_user_meta( $user_id, 'billing_phone', $phone );
+		}
+		$filled[] = 'billing_phone';
+	}
+
+	return $filled;
 }
 
 /**
@@ -208,6 +272,9 @@ function fcmc_household_sync_to_user( $household_id ) {
 	} else {
 		delete_user_meta( $user_id, 'fcmc_paid_through_manual' );
 	}
+
+	// An officer's save is also the moment to fill a still-blank account address.
+	fcmc_household_adopt_address( $household_id, $user_id );
 
 	if ( function_exists( 'fcmc_recompute_member' ) ) {
 		fcmc_recompute_member( $user_id );
@@ -694,3 +761,32 @@ function fcmc_save_household_meta_box( $post_id, $post ) {
 	fcmc_household_sync_to_user( $post_id );
 }
 add_action( 'save_post_fcmc_household', 'fcmc_save_household_meta_box', 10, 2 );
+
+/* -------------------------------------------------------------------------
+ * wp fcmc adopt-addresses [--dry-run] — one-time backfill (2026-12-07) for
+ * accounts linked BEFORE fcmc_household_adopt_address() existed. Fills empty
+ * fields only; safe to re-run. Prints IDs and field names, never addresses.
+ * ---------------------------------------------------------------------- */
+
+if ( defined( 'WP_CLI' ) && WP_CLI ) {
+	WP_CLI::add_command(
+		'fcmc adopt-addresses',
+		function ( $args, $assoc_args ) {
+			$dry     = ! empty( $assoc_args['dry-run'] );
+			$touched = 0;
+			foreach ( fcmc_household_all() as $household_id ) {
+				$user_id = (int) get_post_meta( $household_id, 'claimed_by', true );
+				if ( ! $user_id ) {
+					continue;
+				}
+				$filled = fcmc_household_adopt_address( $household_id, $user_id, $dry );
+				if ( $filled ) {
+					++$touched;
+					WP_CLI::log( sprintf( '%sh:%d -> u:%d  %s', $dry ? '[DRY RUN] ' : '', $household_id, $user_id, implode( ',', $filled ) ) );
+				}
+			}
+			WP_CLI::success( sprintf( '%s%d account(s) %s.', $dry ? '[DRY RUN] ' : '', $touched, $dry ? 'would be filled' : 'filled' ) );
+		},
+		array( 'shortdesc' => 'Copy linked households\' addresses onto accounts with a blank billing/shipping address.' )
+	);
+}
