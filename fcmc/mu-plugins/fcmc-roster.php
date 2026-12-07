@@ -386,7 +386,7 @@ function fcmc_render_roster() {
 		<?php
 		printf(
 			/* translators: 1: household count, 2: active, 3: in grace, 4: lapsed, 5: never paid */
-			esc_html__( '%1$d households — %2$d active, %3$d in grace, %4$d lapsed, %5$d never paid.', 'fcmc' ),
+			esc_html__( '%1$d memberships — %2$d active, %3$d in grace, %4$d lapsed, %5$d never paid.', 'fcmc' ),
 			(int) array_sum( $totals ),
 			(int) ( $totals['active'] ?? 0 ),
 			(int) ( $totals['grace'] ?? 0 ),
@@ -435,7 +435,7 @@ function fcmc_render_roster() {
 	<?php endif; ?>
 
 	<?php if ( empty( $rows ) ) : ?>
-		<p><?php esc_html_e( 'No households match that filter.', 'fcmc' ); ?></p>
+		<p><?php esc_html_e( 'No memberships match that filter.', 'fcmc' ); ?></p>
 		<?php return; ?>
 	<?php endif; ?>
 
@@ -695,6 +695,67 @@ function fcmc_roster_unlinked_users() {
 }
 
 /**
+ * Does any unclaimed household plausibly belong to this account?
+ *
+ * Matches on email (either member's) or on full name, case-insensitive. Used to
+ * keep a returning OLD member on the needs-linking list when they paid online
+ * under a new address — their history household still wants linking.
+ *
+ * @param WP_User $user      Account.
+ * @param array[] $unclaimed fcmc_roster_unclaimed_households() result.
+ * @return bool
+ */
+function fcmc_roster_user_matches_unclaimed( $user, $unclaimed ) {
+	$norm  = function ( $s ) {
+		return strtolower( trim( preg_replace( '/\s+/', ' ', (string) $s ) ) );
+	};
+	$email = $norm( $user->user_email );
+	$names = array_filter( array(
+		$norm( $user->display_name ),
+		$norm( trim( $user->first_name . ' ' . $user->last_name ) ),
+	) );
+
+	foreach ( $unclaimed as $h ) {
+		if ( $email && in_array( $email, array( $norm( $h['member1_email'] ), $norm( $h['member2_email'] ) ), true ) ) {
+			return true;
+		}
+		foreach ( array( $h['member1_name'], $h['member2_name'] ) as $n ) {
+			if ( '' !== $norm( $n ) && in_array( $norm( $n ), $names, true ) ) {
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
+/**
+ * Split unlinked accounts into those needing an officer and those that don't.
+ *
+ * A member who joined and paid on the new site has everything on the account
+ * itself (name, address, member2, cars, dates from their orders) — households
+ * only exist to carry imported pre-site records until claimed. Such accounts
+ * are complete and must not sit on the to-do list, unless an unclaimed
+ * household matches them (a returning member paying under a new address).
+ *
+ * @param WP_User[] $unlinked  fcmc_roster_unlinked_users() result.
+ * @param array[]   $unclaimed fcmc_roster_unclaimed_households() result.
+ * @return array{0:WP_User[],1:WP_User[]} [ needs attention, joined on the site ].
+ */
+function fcmc_roster_split_unlinked( $unlinked, $unclaimed ) {
+	$needs  = array();
+	$joined = array();
+	foreach ( $unlinked as $user ) {
+		$paid = function_exists( 'fcmc_member_paid_orders' ) && ! empty( fcmc_member_paid_orders( $user->ID ) );
+		if ( $paid && ! fcmc_roster_user_matches_unclaimed( $user, $unclaimed ) ) {
+			$joined[] = $user;
+		} else {
+			$needs[] = $user;
+		}
+	}
+	return array( $needs, $joined );
+}
+
+/**
  * A short, human label for a household in the linking <select> — the contact
  * name if there is one, a non-identifying placeholder otherwise. Escaped by the
  * caller; this returns raw data.
@@ -706,7 +767,7 @@ function fcmc_household_label( $h ) {
 	return '' !== trim( (string) $h['member1_name'] )
 		? $h['member1_name']
 		/* translators: %d: household post ID */
-		: sprintf( __( 'Household #%d', 'fcmc' ), $h['id'] );
+		: sprintf( __( 'Old-roster record #%d', 'fcmc' ), $h['id'] );
 }
 
 /**
@@ -723,7 +784,7 @@ function fcmc_render_needs_linking() {
 	}
 
 	$unclaimed = fcmc_roster_unclaimed_households();
-	$unlinked  = fcmc_roster_unlinked_users();
+	list( $unlinked, $joined_on_site ) = fcmc_roster_split_unlinked( fcmc_roster_unlinked_users(), $unclaimed );
 
 	// Former members from the 1991–2020 history import aren't expected to have accounts —
 	// listing ~110 of them would bury the real work. They stay in the Link dropdown below.
@@ -740,6 +801,8 @@ function fcmc_render_needs_linking() {
 	$unattributable = is_array( $unattributable ) ? $unattributable : array();
 	?>
 	<h2><?php esc_html_e( 'Needs linking', 'fcmc' ); ?></h2>
+
+	<p><?php esc_html_e( 'Before this website, the club kept its members in a spreadsheet. Each person (or couple) on it has a record here holding their join date, dues paid, address and car. When that member creates a website login, the two need connecting so their history follows them. Most connect themselves: registering with the same email sends a confirmation link. The rest are below.', 'fcmc' ); ?></p>
 
 	<p>
 		<em>
@@ -794,16 +857,16 @@ function fcmc_render_needs_linking() {
 	// phpcs:enable
 	?>
 	<?php if ( $just_linked ) : ?>
-		<div class="woocommerce-message"><?php esc_html_e( 'Household linked.', 'fcmc' ); ?></div>
+		<div class="woocommerce-message"><?php esc_html_e( 'Linked — the member\'s history is now on their account.', 'fcmc' ); ?></div>
 	<?php elseif ( $link_failed ) : ?>
-		<div class="woocommerce-error"><?php esc_html_e( 'Could not link that account — please check the selection and try again.', 'fcmc' ); ?></div>
+		<div class="woocommerce-error"><?php esc_html_e( 'Could not link that account. It may already be linked (for example after a double-click or a page reload) — reopen this page from the menu and check the lists.', 'fcmc' ); ?></div>
 	<?php endif; ?>
 
 	<h3>
 		<?php
 		printf(
 			/* translators: %d: count of unclaimed households */
-			esc_html__( 'Unclaimed households (%d)', 'fcmc' ),
+			esc_html__( 'Spreadsheet members with no website login yet (%d)', 'fcmc' ),
 			count( $unclaimed_to_list )
 		);
 		?>
@@ -812,7 +875,7 @@ function fcmc_render_needs_linking() {
 		<?php if ( $former_count > 0 ) : ?>
 			<p><?php esc_html_e( 'None needing attention.', 'fcmc' ); ?></p>
 		<?php else : ?>
-			<p><?php esc_html_e( 'None — every household is linked to an account.', 'fcmc' ); ?></p>
+			<p><?php esc_html_e( 'None — every current spreadsheet member has a website login.', 'fcmc' ); ?></p>
 		<?php endif; ?>
 	<?php else : ?>
 		<ul>
@@ -842,15 +905,19 @@ function fcmc_render_needs_linking() {
 		<?php
 		printf(
 			/* translators: %d: count of accounts with no household */
-			esc_html__( 'Accounts with no household (%d)', 'fcmc' ),
+			esc_html__( 'Website logins not yet matched to a spreadsheet member (%d)', 'fcmc' ),
 			count( $unlinked )
 		);
 		?>
 	</h3>
 	<?php if ( empty( $unlinked ) ) : ?>
-		<p><?php esc_html_e( 'None — every account is linked to a household.', 'fcmc' ); ?></p>
+		<?php if ( ! empty( $joined_on_site ) ) : ?>
+			<p><?php esc_html_e( 'None needing attention.', 'fcmc' ); ?></p>
+		<?php else : ?>
+			<p><?php esc_html_e( 'None — every website login is matched.', 'fcmc' ); ?></p>
+		<?php endif; ?>
 	<?php elseif ( empty( $unclaimed ) ) : ?>
-		<p><?php esc_html_e( 'These accounts have no household, and there are no unclaimed households left to link them to.', 'fcmc' ); ?></p>
+		<p><?php esc_html_e( 'These logins are not matched, and there are no spreadsheet members left to match them to.', 'fcmc' ); ?></p>
 		<ul>
 			<?php foreach ( $unlinked as $user ) : ?>
 				<li><?php echo esc_html( $user->display_name ); ?> (<?php echo esc_html( $user->user_email ); ?>)</li>
@@ -862,7 +929,7 @@ function fcmc_render_needs_linking() {
 			<thead>
 				<tr>
 					<th><?php esc_html_e( 'Account', 'fcmc' ); ?></th>
-					<th><?php esc_html_e( 'Link to household', 'fcmc' ); ?></th>
+					<th><?php esc_html_e( 'Match to spreadsheet member', 'fcmc' ); ?></th>
 				</tr>
 			</thead>
 			<tbody>
@@ -878,7 +945,7 @@ function fcmc_render_needs_linking() {
 								<input type="hidden" name="action" value="<?php echo esc_attr( FCMC_LINK_ACTION ); ?>" />
 								<input type="hidden" name="fcmc_user_id" value="<?php echo esc_attr( $user->ID ); ?>" />
 								<select name="fcmc_household_id">
-									<option value=""><?php esc_html_e( '— select a household —', 'fcmc' ); ?></option>
+									<option value=""><?php esc_html_e( '— pick their spreadsheet entry —', 'fcmc' ); ?></option>
 									<?php foreach ( $unclaimed as $h ) : ?>
 										<option value="<?php echo esc_attr( $h['id'] ); ?>"><?php echo esc_html( fcmc_household_label( $h ) ); ?></option>
 									<?php endforeach; ?>
@@ -891,6 +958,22 @@ function fcmc_render_needs_linking() {
 			</tbody>
 		</table>
 		</div>
+	<?php endif; ?>
+	<?php if ( ! empty( $joined_on_site ) ) : ?>
+		<p><em>
+			<?php
+			printf(
+				/* translators: %d: number of accounts that joined and paid on the site */
+				esc_html( _n(
+					'Not listed: %d member who joined and paid on this site — their account holds everything, so there is nothing to link.',
+					'Not listed: %d members who joined and paid on this site — their accounts hold everything, so there is nothing to link.',
+					count( $joined_on_site ),
+					'fcmc'
+				) ),
+				count( $joined_on_site )
+			);
+			?>
+		</em></p>
 	<?php endif; ?>
 	<?php
 }
