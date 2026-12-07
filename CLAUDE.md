@@ -64,7 +64,9 @@ WARNING: **use the hostname, not the IP.** The `cornerfa-ip` alias (`50.87.182.1
 identified the hostname as the fix, after 19 years of the IP working. It is a **jailshell**: `ps`
 shows almost nothing and many standard utilities are absent or restricted.
 
-Site root: `/home1/cornerfa/public_html/cornercad` (`~` = `/home1/cornerfa`).
+Site root: `/home1/cornerfa/public_html/cornercad` (`~` = `/home1/cornerfa`) — a **symlink** to
+`website_14e4a69e/`, which is cPanel's real docroot for cornercad.com and cornercadworks.com. One install,
+two names: **never delete `website_14e4a69e`** (go-live.md once called it a stray second install).
 
 ### WP-CLI — the only invocation that works
 ```bash
