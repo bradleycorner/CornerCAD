@@ -114,7 +114,11 @@ with `000`/timeout while Chrome loads the site fine. Diagnose from the **termina
 ```bash
 curl -sS -o /dev/null -w "%{http_code}\n" https://cornercad.com/
 ```
-Expect **307**.
+Expect **200** (verified 2026-12-07). Any HTTP status means the network path is fine; `000` is the
+failure. It read **307** until 2026-11-23: WooCommerce's *Geolocate (with page caching support)*
+customer location redirected every page to `?v=<hash>`. Fixed by setting
+`woocommerce_default_customer_address` = `base` (see `go-live.md` → Site hygiene). A 307 coming back
+means that setting was reverted.
 
 ## Platform state (verified 2026-07-30, after the site restore)
 
