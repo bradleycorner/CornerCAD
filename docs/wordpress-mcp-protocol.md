@@ -430,3 +430,7 @@ App Review, webhooks); it does **not** post to Pages/Instagram, and never return
 `devtools_app_create`, `_app_use_cases_manage`, `_app_business_manage`, `_business_create`, `_app_review_manage`,
 `_webhook_manage`, `_webhook_test`, `_feedback`. ⚠️ Names come from Meta's docs page, not yet from the live server —
 **re-check against its tool list after the restart.** Rules now total **255**.
+✅ **Verified after restart:** 20 tools, all 8 gated names match the live list. ⚠️ In Claude Code the
+`*_manage`/`*_create` tools **act on the first call** — the documented `confirm_token` two-step is skipped for
+"clients that are prompted directly", so the `permissions.ask` prompt is the ONLY confirmation. First write:
+2026-12-07, `PAGES_API` added to CornerCAD App (4532120353774770); cannot be removed through this server.
