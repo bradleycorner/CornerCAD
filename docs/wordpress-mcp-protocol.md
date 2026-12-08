@@ -444,3 +444,16 @@ any `sclegn_post`. Re-verify the names after enabling + restart. Rules now total
 ✅ **Verified after restart (2026-12-07):** cornercad-com advertises the same 8 `sclegn_*` tools; all 4 gated names match.
 `sclegn_list_accounts` returns exactly two: Corner CAD (facebook, account `1292186003968968`) and cornercad.design
 (instagram, `17841447772627553`), service `6a93d0a683b02`. Lisa's accounts are not exposed.
+
+**2026-12-08 — cornercad-com grew 21 AI Engine core tools (134 → 155); 8 writers gated, plus 2 old fcmc-dev gaps.**
+Direct `tools/list` on all three: `cornercad-com` **155**, `fcmc-dev` **142**, `uclc` **126**. The new cornercad-com
+tools are AI Engine's own `mwai_*` set (chatbots, Knowledge, settings, modules, usage). Annotations read from the live
+server. Gated: `mwai_create_chatbot`, `mwai_update_chatbot`, `mwai_delete_chatbot`, `mwai_add_knowledge`,
+`mwai_update_knowledge` (re-embeds; **not undoable**), `mwai_delete_knowledge` (deletes from the vector DB too),
+`mwai_update_settings`, `mwai_set_module`. Ungated reads: `mwai_list_chatbots`, `_get_chatbot`, `_ask_chatbot`
+(readOnly but spends tokens), `_list_discussions`, `_get_discussion`, `_get_usage`, `_list_query_logs`,
+`_list_knowledge_envs`, `_list_knowledge`, `_get_knowledge`, `_search_knowledge` (an embeddings query, costs a
+little), `_get_settings` (says secrets are masked — unverified), `_list_modules`.
+The same audit found **`mcp__fcmc-dev__wp_update_core` and `wp_update_all` live and ungated** (they predate this
+change); both gated now. `mcp__cornercad-com__wp_edit_widgets` is a stale rule (tool not live; block theme) — harmless.
+Rules now total **269**.

@@ -265,7 +265,17 @@
       "mcp__cornercad-com__sclegn_post",
       "mcp__cornercad-com__sclegn_publish_now",
       "mcp__cornercad-com__sclegn_update_post",
-      "mcp__cornercad-com__sclegn_delete_post"
+      "mcp__cornercad-com__sclegn_delete_post",
+      "mcp__cornercad-com__mwai_create_chatbot",
+      "mcp__cornercad-com__mwai_update_chatbot",
+      "mcp__cornercad-com__mwai_delete_chatbot",
+      "mcp__cornercad-com__mwai_add_knowledge",
+      "mcp__cornercad-com__mwai_update_knowledge",
+      "mcp__cornercad-com__mwai_delete_knowledge",
+      "mcp__cornercad-com__mwai_update_settings",
+      "mcp__cornercad-com__mwai_set_module",
+      "mcp__fcmc-dev__wp_update_core",
+      "mcp__fcmc-dev__wp_update_all"
     ]
   }
 }
