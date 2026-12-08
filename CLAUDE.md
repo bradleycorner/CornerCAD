@@ -89,7 +89,7 @@ Table prefix is **`awF_`**, not `wp_`. Action Scheduler lives in `awF_actionsche
 `_claims` / `_logs` / `_groups`.
 
 ### Cron
-`DISABLE_WP_CRON` is `true` in `wp-config.php`; a cPanel cron drives WP every **21 minutes** (`*/21`,
+`DISABLE_WP_CRON` is `true` in `wp-config.php` (⚠️ found MISSING 2026-12-07 and re-added at line 91; backup `~/backups/wp-config.cornercad.20261207.php` — check it after restores/Bluehost updates); a cPanel cron drives WP every **21 minutes** (`*/21`,
 verified from `crontab -l` 2026-09-25 — it was every 5 when this section was first written):
 ```bash
 cd /home1/cornerfa/public_html/cornercad && date >> cron-test.log && /opt/cpanel/ea-php83/root/usr/bin/php /usr/local/bin/wp cron event run --due-now >> cron-test.log 2>&1
