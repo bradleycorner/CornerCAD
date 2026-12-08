@@ -422,3 +422,11 @@ For the coaster, prefer **variations on a Shape attribute (Round / Square)** ove
 - Read back with `wp_get_post_snapshot` after any product write — it returns post + meta + terms together.
 - Post IDs are **stable** across edits (unlike Concrete blockIDs, which changed on every update).
 - `wp_update_post_meta` with a `meta` object **merges** — omitted keys are untouched.
+
+**2026-12-07 — `meta-devtools` added (Meta Social Technologies MCP, Beta), 8 writers gated before first use.**
+`claude mcp add --transport http meta-devtools https://mcp.facebook.com/devtools` (local scope, this project);
+OAuth with a Meta developer login via `/mcp`. Manages Meta **apps** (create app, use cases, business portfolios,
+App Review, webhooks); it does **not** post to Pages/Instagram, and never returns the App Secret. Gated:
+`devtools_app_create`, `_app_use_cases_manage`, `_app_business_manage`, `_business_create`, `_app_review_manage`,
+`_webhook_manage`, `_webhook_test`, `_feedback`. ⚠️ Names come from Meta's docs page, not yet from the live server —
+**re-check against its tool list after the restart.** Rules now total **255**.
