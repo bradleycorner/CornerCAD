@@ -441,3 +441,6 @@ yet seen on cornercad-com. Gated: `mcp__cornercad-com__sclegn_post` (defaults to
 `_publish_now`, `_update_post`, `_delete_post`. ⚠️ cornercad.com's Social Engine also sees **Lisa's** Page and
 Instagram through the same token (unticked) — re-check that only Corner CAD / cornercad.design are selected before
 any `sclegn_post`. Re-verify the names after enabling + restart. Rules now total **259**.
+✅ **Verified after restart (2026-12-07):** cornercad-com advertises the same 8 `sclegn_*` tools; all 4 gated names match.
+`sclegn_list_accounts` returns exactly two: Corner CAD (facebook, account `1292186003968968`) and cornercad.design
+(instagram, `17841447772627553`), service `6a93d0a683b02`. Lisa's accounts are not exposed.
