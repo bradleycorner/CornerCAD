@@ -271,7 +271,7 @@ Rules now total **229**.
 | Server | Tools | Notes |
 |---|---|---|
 | `fcmc-dev` | **138** | full 3.9.7 set + Social Engine (8) + Database module (`wp_db_query`/`_autoload`/`_describe`/`_tables`); no `wp_*_seo` (no Yoast) |
-| `cornercad-com` | **126** | no Database module (deliberate), no Social Engine MCP, no widgets tools (block theme) |
+| `cornercad-com` | **126** | no Database module (deliberate), no widgets tools (block theme); Social Engine 0.9.8 IS installed+active (verified 2026-12-07), only its MCP option is off |
 | `uclc` | **98** | AI Engine Pro still **3.8.3** — lacks the 35 tools added in 3.9.x; has `wp_get_seo`/`wp_update_seo` (Yoast) |
 | `cornercad-staging` | — | 404, install dismantled; Bradley will delete the entry |
 
