@@ -261,7 +261,11 @@
       "mcp__meta-devtools__devtools_app_review_manage",
       "mcp__meta-devtools__devtools_webhook_manage",
       "mcp__meta-devtools__devtools_webhook_test",
-      "mcp__meta-devtools__devtools_feedback"
+      "mcp__meta-devtools__devtools_feedback",
+      "mcp__cornercad-com__sclegn_post",
+      "mcp__cornercad-com__sclegn_publish_now",
+      "mcp__cornercad-com__sclegn_update_post",
+      "mcp__cornercad-com__sclegn_delete_post"
     ]
   }
 }

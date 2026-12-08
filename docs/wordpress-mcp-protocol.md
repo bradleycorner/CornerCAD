@@ -434,3 +434,10 @@ App Review, webhooks); it does **not** post to Pages/Instagram, and never return
 `*_manage`/`*_create` tools **act on the first call** — the documented `confirm_token` two-step is skipped for
 "clients that are prompted directly", so the `permissions.ask` prompt is the ONLY confirmation. First write:
 2026-12-07, `PAGES_API` added to CornerCAD App (4532120353774770); cannot be removed through this server.
+
+**2026-12-07 — Social Engine MCP gated on `cornercad-com` before it is switched on.** Its MCP option (Meow Apps →
+Social Engine → Settings → AI Engine → MCP) is still **off**, so these names are taken from fcmc-dev's live list, not
+yet seen on cornercad-com. Gated: `mcp__cornercad-com__sclegn_post` (defaults to publish = posts immediately),
+`_publish_now`, `_update_post`, `_delete_post`. ⚠️ cornercad.com's Social Engine also sees **Lisa's** Page and
+Instagram through the same token (unticked) — re-check that only Corner CAD / cornercad.design are selected before
+any `sclegn_post`. Re-verify the names after enabling + restart. Rules now total **259**.
