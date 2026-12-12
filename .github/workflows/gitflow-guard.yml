@@ -1,0 +1,7 @@
+hotfix-approval:
+    if: github.base_ref == 'main' && startsWith(github.head_ref, 'hotfix/')
+    runs-on: ubuntu-latest
+    environment: hotfix-gate
+    steps:
+      - name: Break-glass hotfix approved
+        run: echo "Hotfix approved by repository owner"
