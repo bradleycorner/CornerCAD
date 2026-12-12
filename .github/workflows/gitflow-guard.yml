@@ -15,27 +15,41 @@ jobs:
 
       - name: Enforce PR source and branch ancestry
         run: |
+          set -e
+          git fetch origin main develop --quiet
+
           BASE="${{ github.base_ref }}"
           HEAD="${{ github.head_ref }}"
 
-          if [ "$BASE" == "main" ]; then
+          echo "Validating PR: '$HEAD' -> '$BASE'"
+
+          if [ "$BASE" = "main" ]; then
             if [[ "$HEAD" != "develop" && "$HEAD" != hotfix/* ]]; then
               echo "::error::PRs into main must originate from 'develop' or 'hotfix/*'. Got: '$HEAD'"
               exit 1
             fi
           fi
 
-          if [ "$BASE" == "develop" ]; then
+          if [ "$BASE" = "develop" ]; then
             if [[ "$HEAD" != feature/* && "$HEAD" != hotfix/* ]]; then
               echo "::error::PRs into develop must originate from 'feature/*' or 'hotfix/*'. Got: '$HEAD'"
               exit 1
             fi
 
             if [[ "$HEAD" == feature/* ]]; then
+              # 1. Fail if HEAD includes commits from main that are not in develop
+              #    (proves it was branched off a main-only hotfix rather than develop)
+              if git merge-base --is-ancestor origin/main HEAD && ! git merge-base --is-ancestor origin/main origin/develop; then
+                echo "::error::Feature branch '$HEAD' includes commits from main that are not in develop."
+                exit 1
+              fi
+
+              # 2. Fail if develop has moved ahead of main, and HEAD was branched from the older main commit instead of develop
+              DEV_SHA=$(git rev-parse origin/develop)
+              MAIN_SHA=$(git rev-parse origin/main)
               MERGE_BASE=$(git merge-base origin/develop HEAD)
-              MAIN_BASE=$(git merge-base origin/main HEAD)
-              if [ "$MERGE_BASE" == "$MAIN_BASE" ] && [ "$(git rev-parse origin/develop)" != "$(git rev-parse origin/main)" ]; then
-                echo "::error::Feature branch '$HEAD' appears to be branched off main rather than develop."
+              if [ "$DEV_SHA" != "$MAIN_SHA" ] && [ "$MERGE_BASE" = "$MAIN_SHA" ]; then
+                echo "::error::Feature branch '$HEAD' was branched off main instead of the latest develop."
                 exit 1
               fi
             fi
