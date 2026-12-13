@@ -24,15 +24,15 @@ jobs:
           echo "Validating PR: '$HEAD' -> '$BASE'"
 
           if [ "$BASE" = "main" ]; then
-            if [[ "$HEAD" != "develop" && "$HEAD" != hotfix/* ]]; then
-              echo "::error::PRs into main must originate from 'develop' or 'hotfix/*'. Got: '$HEAD'"
+            if [[ "$HEAD" != "develop" && "$HEAD" != release/* && "$HEAD" != hotfix/* ]]; then
+              echo "::error::PRs into main must originate from 'develop', 'release/*' or 'hotfix/*'. Got: '$HEAD'"
               exit 1
             fi
           fi
 
           if [ "$BASE" = "develop" ]; then
-            if [[ "$HEAD" != feature/* && "$HEAD" != hotfix/* ]]; then
-              echo "::error::PRs into develop must originate from 'feature/*' or 'hotfix/*'. Got: '$HEAD'"
+            if [[ "$HEAD" != feature/* && "$HEAD" != hotfix/* && "$HEAD" != release/* && "$HEAD" != "main" ]]; then
+              echo "::error::PRs into develop must originate from 'feature/*', 'hotfix/*', 'release/*' or 'main' (release merge-back). Got: '$HEAD'"
               exit 1
             fi
 
