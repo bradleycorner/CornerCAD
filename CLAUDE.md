@@ -34,7 +34,7 @@ Applies to every agent (Claude Code, Cursor, Codex) and every site in this repo.
   everything on it is in `main`. Don't build on it.
 
 ### Enforcement (rolled out 2026-12-12/13 — GitHub enforces the table above)
-Same setup on **all 21 gitflow repos**: 17 public `bcorner13` repos + the 4 `bradleycorner` org repos
+Same setup on **all 22 gitflow repos**: 18 public `bcorner13` repos (incl. `gitflow-templates`) + the 4 `bradleycorner` org repos
 (CornerCAD, maker-ops, UniqueCreationsbyLisaC, parametric-hexvase).
 
 | Layer | What it does |
@@ -53,11 +53,14 @@ Same setup on **all 21 gitflow repos**: 17 public `bcorner13` repos + the 4 `bra
 - A blocked push: fix with `git commit --amend` / `git rebase -i @{upstream}`; editing the file in a new
   commit leaves the old content in history. Rotate any real secret that was ever committed.
 
-**Source of truth** (outside this repo): rulesets as JSON in `~/Projects/gitflow-templates/`
-(`protect-main.json`, `protect-develop.json`, `restrict-branch-names.json`, `gitflow-guard.yml`);
-`~/bootstrap-gitflow.sh [true|false]` applies them to the public `bcorner13` repos (`true` = dry run, the
-default; skips `terraform*`, `ibmmq*`, `mule*`, `chef*`, `atom*`, `spade*`, `puppet*`). Change a template,
-then roll it out. A live ruleset only matters once it matches its template again.
+**Source of truth: [`bcorner13/gitflow-templates`](https://github.com/bcorner13/gitflow-templates)**
+(clone at `~/Projects/gitflow-templates`): the rulesets as JSON (`protect-main.json`, `protect-develop.json`,
+`restrict-branch-names.json`), `gitflow-guard.yml`, `bootstrap-gitflow.sh` and `hooks/pre-push`.
+`~/bootstrap-gitflow.sh` and `~/.git-hooks/pre-push` are symlinks into that clone; edit them there via
+`feature/*` PRs. `bootstrap-gitflow.sh [true|false]` applies them to the public `bcorner13` repos (`true` =
+dry run, the default; skips `terraform*`, `ibmmq*`, `mule*`, `chef*`, `atom*`, `spade*`, `puppet*`). It only
+**adds** what is missing: changing a template means an update pass on existing repos, then verification
+(see that repo's `CLAUDE.md`).
 
 **Traps already paid for:**
 - **`bradleycorner` is a Free org — no org-wide rulesets** (Team/Enterprise only). Every org repo carries its
