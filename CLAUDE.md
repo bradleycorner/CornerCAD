@@ -27,9 +27,51 @@ Applies to every agent (Claude Code, Cursor, Codex) and every site in this repo.
   stays on `develop`.
 - **A change made directly on a live site** (WPCode edit, mu-plugin fix over SSH) is recorded as a
   `hotfix/*` so `main` keeps matching production.
-- Cursor Cloud Agent branches (`cursor/*`) are feature branches: PR them into **`develop`**, not `main`.
+- ⚠️ **Cursor Cloud Agent `cursor/*` branches are now refused** (since 2026-12-13): `restrict-branch-names`
+  blocks creating them and `validate-gitflow` fails `cursor/*` → `develop`. Configure Cursor to name its
+  branches `feature/*`.
 - Retired: `brainstorm/wordpress-site-buildout` was the long-running working branch until 2026-09-26;
   everything on it is in `main`. Don't build on it.
+
+### Enforcement (rolled out 2026-12-12/13 — GitHub enforces the table above)
+Same setup on **all 22 gitflow repos**: 18 public `bcorner13` repos (incl. `gitflow-templates`) + the 4 `bradleycorner` org repos
+(CornerCAD, maker-ops, UniqueCreationsbyLisaC, parametric-hexvase).
+
+| Layer | What it does |
+|---|---|
+| Ruleset `protect-main` / `protect-develop` | No deletion, no force-push, **PR required** (0 approvals), merge/squash/rebase allowed, required check **`validate-gitflow`** |
+| Ruleset `restrict-branch-names` | Only `main`, `develop`, `feature/*`, `release/*`, `hotfix/*` can be **created**; no force-push. Deleting a merged branch is allowed. |
+| Bypass (all 3 rulesets) | **Repository Admin, always** — Bradley's break-glass for hotfixes. Agents never use it unless Bradley asks. |
+| `.github/workflows/gitflow-guard.yml` (on `main` + `develop`) | Job `validate-gitflow` checks the PR source: into `main` only `develop`, `release/*`, `hotfix/*`; into `develop` only `feature/*`, `hotfix/*`, `release/*`, `main` (release merge-back). A `feature/*` must be cut from the latest `develop`. Job `hotfix-approval` runs for `hotfix/*` → `main` and waits on environment **`hotfix-gate`** (reviewer `bcorner13`). |
+| Global `~/.git-hooks/pre-push` (`core.hooksPath`) | Blocks a push whose tree has a real LAN IP (allows `10.0.x`, `192.168.1.x`, `192.168.4.x`, `192.0.2.x`) or a `*.duckdns.org` name, and runs **gitleaks** on the commits being pushed. |
+
+**How to work:**
+- Merge `feature/*` → `develop` with a **merge commit** (`gh pr merge N --merge --delete-branch`), as the table says.
+- Global rule: **scan, read, then push** — dry-run the hook first:
+  `echo "refs/heads/B $(git rev-parse B) refs/heads/B 0000000000000000000000000000000000000000" | ~/.git-hooks/pre-push`
+- `git push --no-verify` and admin-bypass commits are **Bradley's call only**.
+- A blocked push: fix with `git commit --amend` / `git rebase -i @{upstream}`; editing the file in a new
+  commit leaves the old content in history. Rotate any real secret that was ever committed.
+
+**Source of truth: [`bcorner13/gitflow-templates`](https://github.com/bcorner13/gitflow-templates)**
+(clone at `~/Projects/gitflow-templates`): the rulesets as JSON (`protect-main.json`, `protect-develop.json`,
+`restrict-branch-names.json`), `gitflow-guard.yml`, `bootstrap-gitflow.sh` and `hooks/pre-push`.
+`~/bootstrap-gitflow.sh` and `~/.git-hooks/pre-push` are symlinks into that clone; edit them there via
+`feature/*` PRs. `bootstrap-gitflow.sh [true|false]` applies them to the public `bcorner13` repos (`true` =
+dry run, the default; skips `terraform*`, `ibmmq*`, `mule*`, `chef*`, `atom*`, `spade*`, `puppet*`). It only
+**adds** what is missing: changing a template means an update pass on existing repos, then verification
+(see that repo's `CLAUDE.md`).
+
+**Traps already paid for:**
+- **`bradleycorner` is a Free org — no org-wide rulesets** (Team/Enterprise only). Every org repo carries its
+  own 3 rulesets; add them by hand to a new org repo (`bootstrap-gitflow.sh` only covers `bcorner13`).
+- Private repos on Free can't have rulesets at all (`clicklogger`, `terraform-vsphere-poc` → 403).
+- Writing `.github/workflows/*` through the API needs the **`workflow`** token scope; without it GitHub
+  answers **404 Not Found**, not 403. Org rulesets via API would also need `admin:org`.
+- `gh api … -q` prints a 404's error JSON on **stdout** — test the exit code, never "non-empty output".
+- GitHub drops the disabled `dismissal_restriction` block when it saves a ruleset; compare live rulesets
+  to the templates ignoring that block.
+- Org repos must be swept **alongside** `bcorner13` — the Oct-2026 `ci-sync` cleanup missed all 4 org repos.
 
 ## Operating protocol
 **Updated 2026-11-28:** one AI Engine Pro server per site — **`cornercad-com`** (126 tools),
@@ -89,7 +131,7 @@ Table prefix is **`awF_`**, not `wp_`. Action Scheduler lives in `awF_actionsche
 `_claims` / `_logs` / `_groups`.
 
 ### Cron
-`DISABLE_WP_CRON` is `true` in `wp-config.php`; a cPanel cron drives WP every **21 minutes** (`*/21`,
+`DISABLE_WP_CRON` is `true` in `wp-config.php` (⚠️ found MISSING 2026-12-07 and re-added at line 91; backup `~/backups/wp-config.cornercad.20261207.php` — check it after restores/Bluehost updates); a cPanel cron drives WP every **21 minutes** (`*/21`,
 verified from `crontab -l` 2026-09-25 — it was every 5 when this section was first written):
 ```bash
 cd /home1/cornerfa/public_html/cornercad && date >> cron-test.log && /opt/cpanel/ea-php83/root/usr/bin/php /usr/local/bin/wp cron event run --due-now >> cron-test.log 2>&1

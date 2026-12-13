@@ -271,7 +271,7 @@ Rules now total **229**.
 | Server | Tools | Notes |
 |---|---|---|
 | `fcmc-dev` | **138** | full 3.9.7 set + Social Engine (8) + Database module (`wp_db_query`/`_autoload`/`_describe`/`_tables`); no `wp_*_seo` (no Yoast) |
-| `cornercad-com` | **126** | no Database module (deliberate), no Social Engine MCP, no widgets tools (block theme) |
+| `cornercad-com` | **126** | no Database module (deliberate), no widgets tools (block theme); Social Engine 0.9.8 IS installed+active (verified 2026-12-07), only its MCP option is off |
 | `uclc` | **98** | AI Engine Pro still **3.8.3** — lacks the 35 tools added in 3.9.x; has `wp_get_seo`/`wp_update_seo` (Yoast) |
 | `cornercad-staging` | — | 404, install dismantled; Bradley will delete the entry |
 
@@ -422,3 +422,38 @@ For the coaster, prefer **variations on a Shape attribute (Round / Square)** ove
 - Read back with `wp_get_post_snapshot` after any product write — it returns post + meta + terms together.
 - Post IDs are **stable** across edits (unlike Concrete blockIDs, which changed on every update).
 - `wp_update_post_meta` with a `meta` object **merges** — omitted keys are untouched.
+
+**2026-12-07 — `meta-devtools` added (Meta Social Technologies MCP, Beta), 8 writers gated before first use.**
+`claude mcp add --transport http meta-devtools https://mcp.facebook.com/devtools` (local scope, this project);
+OAuth with a Meta developer login via `/mcp`. Manages Meta **apps** (create app, use cases, business portfolios,
+App Review, webhooks); it does **not** post to Pages/Instagram, and never returns the App Secret. Gated:
+`devtools_app_create`, `_app_use_cases_manage`, `_app_business_manage`, `_business_create`, `_app_review_manage`,
+`_webhook_manage`, `_webhook_test`, `_feedback`. ⚠️ Names come from Meta's docs page, not yet from the live server —
+**re-check against its tool list after the restart.** Rules now total **255**.
+✅ **Verified after restart:** 20 tools, all 8 gated names match the live list. ⚠️ In Claude Code the
+`*_manage`/`*_create` tools **act on the first call** — the documented `confirm_token` two-step is skipped for
+"clients that are prompted directly", so the `permissions.ask` prompt is the ONLY confirmation. First write:
+2026-12-07, `PAGES_API` added to CornerCAD App (4532120353774770); cannot be removed through this server.
+
+**2026-12-07 — Social Engine MCP gated on `cornercad-com` before it is switched on.** Its MCP option (Meow Apps →
+Social Engine → Settings → AI Engine → MCP) is still **off**, so these names are taken from fcmc-dev's live list, not
+yet seen on cornercad-com. Gated: `mcp__cornercad-com__sclegn_post` (defaults to publish = posts immediately),
+`_publish_now`, `_update_post`, `_delete_post`. ⚠️ cornercad.com's Social Engine also sees **Lisa's** Page and
+Instagram through the same token (unticked) — re-check that only Corner CAD / cornercad.design are selected before
+any `sclegn_post`. Re-verify the names after enabling + restart. Rules now total **259**.
+✅ **Verified after restart (2026-12-07):** cornercad-com advertises the same 8 `sclegn_*` tools; all 4 gated names match.
+`sclegn_list_accounts` returns exactly two: Corner CAD (facebook, account `1292186003968968`) and cornercad.design
+(instagram, `17841447772627553`), service `6a93d0a683b02`. Lisa's accounts are not exposed.
+
+**2026-12-08 — cornercad-com grew 21 AI Engine core tools (134 → 155); 8 writers gated, plus 2 old fcmc-dev gaps.**
+Direct `tools/list` on all three: `cornercad-com` **155**, `fcmc-dev` **142**, `uclc` **126**. The new cornercad-com
+tools are AI Engine's own `mwai_*` set (chatbots, Knowledge, settings, modules, usage). Annotations read from the live
+server. Gated: `mwai_create_chatbot`, `mwai_update_chatbot`, `mwai_delete_chatbot`, `mwai_add_knowledge`,
+`mwai_update_knowledge` (re-embeds; **not undoable**), `mwai_delete_knowledge` (deletes from the vector DB too),
+`mwai_update_settings`, `mwai_set_module`. Ungated reads: `mwai_list_chatbots`, `_get_chatbot`, `_ask_chatbot`
+(readOnly but spends tokens), `_list_discussions`, `_get_discussion`, `_get_usage`, `_list_query_logs`,
+`_list_knowledge_envs`, `_list_knowledge`, `_get_knowledge`, `_search_knowledge` (an embeddings query, costs a
+little), `_get_settings` (says secrets are masked — unverified), `_list_modules`.
+The same audit found **`mcp__fcmc-dev__wp_update_core` and `wp_update_all` live and ungated** (they predate this
+change); both gated now. `mcp__cornercad-com__wp_edit_widgets` is a stale rule (tool not live; block theme) — harmless.
+Rules now total **269**.
