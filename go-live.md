@@ -4,6 +4,10 @@
 and carried all content — pages, blog, policies, Yoast meta — to production. **No more full-DB syncs**
 (see workflow below). Remaining launch work is done **directly on production**.
 
+> ℹ️ **2026-12-14: the staging site was deleted.** Every mention of staging below is history. The
+> "code → staging → files-only deploy" workflow has no staging to run on now — how code changes get
+> tested before production is an open decision for Bradley.
+
 Items marked **[admin]** need the WP/Woo admin UI (can't be done via MCP).
 Legend: `[x]` done · `[ ]` pending · `[~]` partially done.
 
