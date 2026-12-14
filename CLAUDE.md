@@ -174,9 +174,6 @@ means that setting was reverted.
 site; only `raw: true` returns the true `"page"`. A non-raw read caused a wrong "production is bare"
 report on 2026-07-30. Same caution applies to any option you are about to act on.
 
-⚠️ **Staging and production are content-identical** (same post IDs 49/67/68/76/77, same block markup).
-Do not assume production lags staging — verify.
-
 ### Plugins installed
 WooCommerce **10.9.4** · WooCommerce **Square 5.4.2** · WooCommerce.com Update Manager · Payments &
 Shipping 1.12.2 · **AI Engine (Pro) 3.6.2** (serves the MCP) · AI 1.2.0 · Yoast SEO 28.1 · Jetpack 16.0.1 ·
@@ -287,88 +284,55 @@ Clarit set at $30 / 13h21m = **$1.50/hr** and needs re-slicing coarser than 0.12
    accumulate sales history.
 
 
-## Square environment split — production→live, staging→sandbox
+## Square connection — production on the live account
 
-**Target architecture:** production talks to the **live** Square account; staging talks to the **Sandbox**.
-Square's Sandbox is fully isolated — credentials/resources cannot cross environments, cards are never
-charged, and each sandbox test account has its own catalog/inventory/orders. So staging can safely run
-sync **on** once it's on sandbox.
+**Staging was deleted 2026-12-14** (Bluehost staging tool; `/staging/8946/` now 404s). There is no
+sandbox site any more: production is the only WooCommerce install talking to Square. A future test site
+must get its **own** Square sandbox credentials before checkout is touched, never a clone of production's
+settings (a clone carries the live token; that is how staging sat on the live account 2026-09-25 → 12-14).
 
-### 🚨 NEVER press "Disconnect" in WooCommerce → Settings → Square on staging
-Square's Disconnect calls `RevokeToken`, which revokes OAuth tokens **for the whole seller**, not for one
-site. Staging is a clone sharing production's token, so disconnecting on staging **kills checkout on
-production**. Switching `Environment` to Sandbox is the safe operation — it uses sandbox credentials
-*instead of* the stored production token without revoking it.
+### 🚨 NEVER press "Disconnect" in WooCommerce → Settings → Square on a clone of production
+Square's Disconnect calls `RevokeToken`, which revokes OAuth tokens **for the whole seller**, not one site.
+A clone shares production's token, so disconnecting it **kills checkout on production**. Delete the clone
+instead, or switch its `Environment` to Sandbox.
 
-### State — **both columns verified 2026-09-25 by WP-CLI read over SSH**
-🚨 **Staging is currently NOT on sandbox.** It was recreated 2026-09-25 as
-**`cornercad.com/staging/8946/`** (tables `staging_awF_*` in production's own database
-`cornerfa_WP2UG`), cloned from production — so it carries production's LIVE Square config. Sync was switched off 2026-09-25 (backup at
-`~/wc_square_settings.staging8946.backup-20260925-153029.json`, token keys excluded), but it is
-**still on the live environment**. Until it is switched back to sandbox, staging checkout would hit the live
-account; only Catalog Mode (snippet 143) blocks purchases. The old `/staging/7680/` install is
-dismantled (no `wp-config.php`); `/staging/6862/` is a one-file leftover.
+### Production state (last verified 2026-09-25 by WP-CLI read over SSH)
+| `wc_square_settings` key | value |
+|---|---|
+| `enable_sandbox` | `no` |
+| `sandbox_application_id` / `sandbox_location_id` / `sandbox_token` | *(empty — deliberate, see below)* |
+| `production_location_id` | **`LS4SZ98SBX4F6`** (CornerCAD) ✅ |
+| `system_of_record` | **`square`** — Square overwrites Woo every sync |
+| inventory / fulfillment sync | **`yes`** / `no` |
+| `sync_interval` | **`24`** (hours) |
+| `override_product_images` | `yes` |
 
-| | production | staging (8946) |
-|---|---|---|
-| `enable_sandbox` | `no` | **`no`** 🚨 |
-| `sandbox_application_id` | *(empty — deliberate, see below)* | *(empty)* |
-| `sandbox_location_id` | *(empty)* | *(empty)* |
-| `production_location_id` | **`LS4SZ98SBX4F6`** (CornerCAD) ✅ | **`LS4SZ98SBX4F6`** 🚨 live |
-| `system_of_record` | **`square`** (live since ~2026-09) | `disabled` (set 2026-09-25 15:30 UTC) |
-| inventory / fulfillment sync | **`yes`** / `no` | `no` / — (set 2026-09-25) |
-| `sync_interval` | **`24`** (hours) | — |
-| `override_product_images` | `yes` | — |
-
-Production's half of the split is intact: its sandbox fields are empty and the live token was never
-revoked. **Staging's half is not** — see the 🚨 above; it must be switched back to sandbox in the
-admin (Environment = Sandbox + sandbox credentials), never by pressing Disconnect.
-
-⚠️ The `cornercad-staging` MCP entry still points at the dismantled `/staging/7680/` and is refused by
-Cloudflare (`403 cf-mitigated: challenge`). Repoint it at `/staging/8946/` with a token minted on the
-new install. Until then, read staging over SSH (WP-CLI from `~/public_html/cornercad/staging/8946`).
+Square discount codes are **off**. The variable-product stock bug's guard runs on every sync: WPCode
+snippet **4796** ("Square: keep untracked variations in stock", `publish`, `_wpcode_auto_insert = 1`).
 
 🚨 **2026-09-11 — production's sandbox fields had been repopulated, and were stripped.** A read found
-`sandbox_application_id`, `sandbox_location_id` and a 64-char `sandbox_token` present on **production**,
-holding **staging's exact values**; `enable_customer_decline_messages` had also flipped `no` → `yes` to
-match staging. Inference from those three staging-shaped values: the whole `wc_square_settings` array
-was overwritten from staging by a sync or restore, exactly as the standing caution predicts — it just
-went in the **reverse** direction from the one that was being watched for. Bradley had already corrected
-`enable_sandbox` back to `no`; the three credential keys were then removed (15 keys → 12) and
-`sync_interval` set to `24`. Backup of the prior array, **token excluded**, at
+`sandbox_application_id`, `sandbox_location_id` and a 64-char `sandbox_token` on **production**, holding the
+then-staging site's exact values (`enable_customer_decline_messages` had flipped too): the whole
+`wc_square_settings` array had been overwritten by a sync or restore. The three keys were removed
+(15 → 12) and `sync_interval` set to `24`. Backup, **token excluded**:
 `~/wc_square_settings.backup-20260911-212808.json` on the server.
-
-**Re-check production's `sandbox_*` fields after every clone, restore or sync**, not just staging's
-`enable_sandbox`. The fail-safe below is only a fail-safe while those fields are empty.
-
-**Update 2026-08-02 — products now exist, so sync is being set up.** With the Square catalog built,
-the intended production config (reviewed, not yet saved as of this writing) is: **Environment =
-Production**, **Business location = CornerCAD** (`LS4SZ98SBX4F6`) ✅ — confirmed in the Woo Square
-settings, so **no UCBLC/Lisa catalog bleed on import**. **Sync Settings = Square** (Square is the
-system of record → Square overwrites Woo), Sync Inventory on, Override product images on, Handle
-missing products off, Sync interval 24h, Order fulfillment sync on, Square discount codes on.
-**Plan/order of operations:** prove sync on **staging/sandbox first** (per the fail-safe philosophy
-below) by seeding the sandbox catalog with **10–20 items, one or two per Square category** (the
-sandbox catalog limit is small), verify the flow, *then* enable on production and run "Import all
-Products from Square." After import, verify the count is ~168 with **zero `UCL-` items**.
-
-**Status 2026-09-11 — that config is now SAVED AND LIVE on production.** `system_of_record = square`,
-inventory sync on, images overridden, 24h interval (it was found at `2` and set back to `24`). Order
-fulfillment sync and Square discount codes are **off**, which differs from the plan above. Square now
-overwrites Woo every 24 hours, so the variable-product stock bug's guard matters on every run — WPCode
-snippet **4796** ("Square: keep untracked variations in stock") is `publish` with
-`_wpcode_auto_insert = 1`, confirmed 2026-09-11.
+**Re-check production's `sandbox_*` fields after every restore** (UpdraftPlus, Bluehost backup) — the
+fail-safe below only works while they are empty.
 
 ⚠️ **Configuration is not authentication.** `production_location_id` being set proves only that the
-option is filled in. The token storage key is unknown on this install (see Standing cautions), so the
-live OAuth connection can only be confirmed by the admin screen reading "connected" or by one real
-sync/transaction.
+option is filled in. The token storage key is unknown on this install (`wc_square_access_token` /
+`_refresh_token` / `_merchant_id` all return `false` even when connected), so the live OAuth connection is
+confirmed only by the admin screen reading "connected" or by one real sync/transaction.
+
+⚠️ **Reading `wc_square_settings` can expose a token.** `wp_get_option` returns the whole array, so any
+credential stored in it lands in the transcript (it did 2026-07-30, a sandbox token). Read it only when you
+must act on it; to check the connection, prefer the admin screen.
 
 ⚠️ **Two things the Woo↔Square sync will NOT bring over:**
 - **Modifiers.** The filament pickers (Filament Type, Filament Color, Top/Base Color) are Square
   *modifiers*, and the sync maps name/price/SKU/stock/images/categories/*variations* — not modifiers.
-  So imported planters land on cornercad.com **without** the colour/type dropdowns. To offer those on
-  the Woo storefront, use a **WooCommerce Product Add-ons** plugin (or Woo variations).
+  So planters land on cornercad.com **without** the colour/type dropdowns. To offer those on the Woo
+  storefront, use a **WooCommerce Product Add-ons** plugin (or Woo variations).
 - **Square Online "site visibility."** `ecom_visibility` is a Square-Online-only field and is unrelated
   to Woo; it also is **not writable via the Catalog API** (see the Square catalog section).
 
@@ -379,76 +343,27 @@ ever flipped to `yes` on production, Square has no sandbox credentials to fall b
 
 Populate those fields and the same accident becomes **silent**: production would process real
 checkouts against the sandbox. Orders complete, confirmation emails send, WooCommerce records the
-sale — **and no money moves.** That could run for days unnoticed, with every customer believing they
-bought something. Loud breakage on a payment path beats silent success.
+sale — **and no money moves.** That could run for days unnoticed. Loud breakage on a payment path beats
+silent success. A restore *does* rewrite this config, and it has flipped once already (2026-09-11).
 
-This is not hypothetical: per the standing cautions below, a re-clone or restore *does* rewrite this
-config as a matter of routine, and it has already flipped in the wrong direction once. Credentials in
-production's sandbox fields would give the reverse flip somewhere to land.
+**To verify live checkout, run one small real transaction and refund it** (refund from the wp-admin order
+screen — the MCP `wc_create_refund` moves no money). It exercises the real Square account, fraud rules,
+settlement and the **statement descriptor**, none of which a sandbox can test.
 
-**To verify live checkout, run one small real transaction and refund it** — that also exercises the
-real Square account, fraud rules, settlement, and the **statement descriptor** (see the pre-go-live
-check below), none of which sandbox can test. One live test closes both items.
+### Square app and account
+- Square application **`CornerCAD`** (`sq0idp-wqQUPvuC3RFKbxlUUKOtmA`; production ID). Application IDs are
+  **public identifiers, not secrets**; access tokens are the sensitive half. A sandbox Application ID
+  starts `sandbox-sq0idb-`; a `sq0idp-` value in a **Sandbox** field means production credentials were
+  copied. Square's Credentials page says "production credentials" even with Sandbox active — the red
+  **Sandbox** labels are what count.
+- **Account structure:** CornerCAD operates **under Bradley's wife's Square account**
+  (`uniquecreationsbylisac`) — the correct parent account, so the app/account name looking "wrong" for
+  CornerCAD is expected; don't flag it. **Not a registered DBA** as of 2026-07-30.
 
-### ⚠️ Reading `wc_square_settings` exposes the sandbox token in plaintext
-`sandbox_token` lives inside the same option array as `enable_sandbox`, and `wp_get_option` returns
-the whole array — there is no way to check the sandbox flag without pulling the credential into the
-transcript. This happened 2026-07-30. Treat any read of this option as **credential-exposing**, and
-prefer reading it only when you actually need to act on it.
-
-Not rotated, by Bradley's call 2026-07-30 — the token is a *sandbox* credential (isolated test
-account, fake money, nothing built against it), so the blast radius is small. Note the protective
-factor is the sandbox isolation, **not** that the token is unused; an unused credential is exactly as
-usable as a used one.
-
-### Setup — DONE 2026-07-30 (admin UI; do NOT paste tokens into chat or git)
-Staging is on Sandbox using a **dedicated `CornerCAD` Square application** (`sq0idp-wqQUPvuC3RFKbxlUUKOtmA`),
-with its **Sandbox** Application ID `sandbox-sq0idb-D9tOd3hNREjp6QFaAHl…` and the matching Sandbox Access
-token. **Sync Settings = Disabled** — to be enabled once there are published products to test against.
-
-History: staging was first configured with the *production* Application ID of the
-**`uniquecreationsbylisac`** app (`sq0idp-2t7sPpvaoDNYq55vcQXn9Q`) — wrong, see the warning below. Bradley
-created the dedicated CornerCAD app and replaced both values. **No credential was exposed** in the
-process: Application IDs are public identifiers, and the only token that appeared on screen was clipped
-by the input field, so it was a partial prefix rather than a usable token.
-
-⚠️ **Sandbox and production have DIFFERENT Application IDs.** With the **Sandbox** toggle active, the
-Credentials page shows a distinct **`sandbox-sq0idb-…`** Sandbox Application ID plus a separate Sandbox
-Access token. The `sq0idp-…` value shown on the app-list card (and in the Console URL `/apps/sq0idp-…/`)
-is the application's **production** ID.
-
-So a `sq0idp-` value in the **Sandbox** Application ID field is **WRONG** — it means production
-credentials were copied. Verified from the Console 2026-07-30. (I initially flagged this correctly, then
-wrongly retracted it on the strength of the app-list card plus a weak secondary source. The Console under
-the Sandbox toggle is the authority — trust it over search results.)
-
-✅ **SETTLED — do not re-litigate.** The stored value on staging reads
-`sandbox-sq0idb-D9tOd3hNREjp6QFaAHIlFQ`, confirmed by direct database read 2026-07-30. Correct
-`sandbox-sq0idb-` prefix. The question flip-flopped twice; the database has now answered it. Any
-future doubt should be resolved the same way — read the option, don't reason from Console screenshots
-or search results.
-
-Square's own page copy is misleading here: with Sandbox active it still says "These are your production
-credentials" and "Grants full production access." Ignore that; the red **Sandbox** labels are what count.
-
-Application IDs are **public identifiers, not secrets**; access tokens are the sensitive half.
-
-**Account structure:** CornerCAD operates **under Bradley's wife's Square account**
-(`uniquecreationsbylisac`) — that is the correct/parent Square account, and `LV94H6Q7QPB42` is a location
-under it. So the app name looking "wrong" for CornerCAD is expected; don't flag it. **Not a registered
-DBA** as of 2026-07-30 (may be formalized later if needed).
-
-✅ **Statement-descriptor risk resolved 2026-07-31.** Square derives receipts and the card descriptor
-from the **location**, and production was pointed at `LV94H6Q7QPB42` — "Duval County", **INACTIVE**,
-business name "Unique Creations By Lisa C". Customers would have seen the wrong business.
-
-Production now points at **`LS4SZ98SBX4F6`**, whose `business_name` is literally **"CornerCAD"**
-(`cornercad.com`, `sales@cornercad.com`, ACTIVE, created 2026-07-30). Changed via `wp_update_option`
-on `wc_square_settings`, writing the full 15-key array back so nothing else was touched; verified by
-re-read.
-
-Still worth confirming with **one small live transaction, refunded**, before go-live — the descriptor
-is only truly proven on a real card statement.
+✅ **Statement-descriptor risk resolved 2026-07-31.** Square derives receipts and the card descriptor from
+the **location**. Production once pointed at `LV94H6Q7QPB42` ("Duval County", INACTIVE, "Unique Creations
+By Lisa C"); it now points at **`LS4SZ98SBX4F6`**, `business_name` **"CornerCAD"** (`cornercad.com`,
+`sales@cornercad.com`, ACTIVE). Only a real card statement proves it — hence the live test above.
 
 ### Square locations (live account `ML0RSAXT9HH0B`)
 | ID | Name | Status | Business name |
@@ -461,17 +376,10 @@ is only truly proven on a real card statement.
 Plus 4 further INACTIVE locations belonging to Lisa (Clay, Flagler, Nassau, St Johns ×2). Square's
 CSV export only includes **active** locations, so exports carry just the first two.
 
-⚠️ **Staging still carries `production_location_id: LV94H6Q7QPB42`.** Inert while staging runs on
-sandbox, but it would become live-wrong if staging were ever switched off sandbox.
-
-### Standing cautions
-- **A re-clone or restore from production overwrites staging's sandbox settings back to live.** Re-check
-  `enable_sandbox` on staging after every clone/restore. (This config survived the 2026-07-29 restore
-  *as live* — that's how the exposure was found.)
-- Square does not support staging on a **subdomain** (auth domain mismatch); a **subfolder** is required.
-  `cornercad.com/staging/8946/` (current since 2026-09-25; was `/7680/`) is the supported shape.
-- Token storage key name is unknown — `wc_square_access_token` / `_refresh_token` / `_merchant_id` all
-  return `false` even on connected production, so their absence proves nothing about authentication.
+### If a test site is ever needed again
+- Square does not support a test site on a **subdomain** (auth domain mismatch); use a **subfolder**.
+- Give it Environment = Sandbox + its own sandbox credentials **before** anything else; re-check after
+  every clone or restore. Seed sandbox items with `scripts/square_seed_sandbox.py`.
 - Docs: [sandbox mode](https://woocommerce.com/document/woocommerce-square/testing-the-woocommerce-square-extension-in-sandbox-mode/) ·
   [Square Sandbox](https://developer.squareup.com/docs/devtools/sandbox/overview) ·
   [OAuth best practices](https://developer.squareup.com/docs/oauth-api/best-practices)

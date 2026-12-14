@@ -5,15 +5,14 @@ account (`ssh cornerfa`, see `CLAUDE.md` → Environment / access). Everything b
 **2026-09-25** by WP-CLI over SSH and live `mcp_ping` calls, unless marked otherwise. Sections marked
 **2026-10-04** were updated after the scraper incident (see *Account-wide hazards* below).
 
-⚠️ All ~50 sites on this account share one UID and one CloudLinux cage. Traffic to *any* site (including
-staging) counts against the same limits — a burst against staging caused an account-wide outage once.
+⚠️ All ~50 sites on this account share one UID and one CloudLinux cage. Traffic to *any* site counts
+against the same limits — a burst against the (since deleted) staging site caused an account-wide outage once.
 
 ## At a glance
 
 | Site | URL | Server folder | DB prefix | MCP server | In this repo |
 |---|---|---|---|---|---|
 | **CornerCAD** (production) | https://cornercad.com | `public_html/website_14e4a69e` (`cornercad` → symlink) | `awF_` | `cornercad-com` | most of it |
-| **CornerCAD** (staging) | https://cornercad.com/staging/8946/ | `public_html/cornercad/staging/8946` | `staging_awF_` (same DB as prod) | `cornercad-staging` ⚠️ | — (it's a clone) |
 | **First Coast Miata Club** (dev) | https://fcmc-dev.cornerfamily.com | `public_html/fcmc-dev` | `fcmc_` | `fcmc-dev` | `fcmc/` |
 | **Unique Creations by Lisa C** | https://uniquecreationsbylisac.com (`.store` 301s here) | `public_html/website_b895229c` (`ucblc`, `usblc` → symlinks) | `pGH_` | `uclc` | seed scripts + plan only |
 
@@ -27,10 +26,9 @@ Bradley's consumer store for 3D-printed and laser-engraved products. **Live stor
   byte-checked against production 2026-09-25. `wpcode-action-scheduler-failure-period.php` is in the repo
   but **not deployed**.
 - **Square:** live account, location `LS4SZ98SBX4F6`; Square is the system of record, synced every 24h.
-- **Staging** was recreated 2026-09-25 at `/staging/8946/` and inherited production's **live** Square
-  config. Its sync is now disabled, but it is **not yet back on sandbox** — see `CLAUDE.md`. The old
-  `/staging/7680/` and `/staging/6862/` folders are dead leftovers.
-- The `cornercad-staging` MCP entry still targets the dead `/7680/` path and fails; use SSH for staging.
+- **No staging site.** `/staging/8946/` was deleted 2026-12-14 with Bluehost's staging tool (it had
+  inherited production's **live** Square config). The older `/staging/7680/` and `/staging/6862/` folders
+  are dead leftovers; the `cornercad-staging` MCP entry is gone.
 - Not the same as **CornerCADWorks.com** (B2B arm) — not in this repo.
 
 ## First Coast Miata Club — fcmc-dev.cornerfamily.com
@@ -121,8 +119,8 @@ touch them.
 
 ## Rules that apply to every site above
 - Every write to a live site needs Bradley's explicit yes first (tool, target ID + name, what changes).
-- Check which site an MCP call targets before writing — staging and production return the **same
-  `mcp_ping` name**; tell them apart by the permalink.
+- Check which site an MCP call targets before writing (`mcp_ping` returns the site name; a clone of a
+  site returns the **same** name — tell them apart by the permalink).
 - Verify live state (MCP read, WP-CLI, SQL) before asserting it; docs drift.
 - Cloudflare fronts cornercad.com and challenges terminal `curl` (`403 cf-mitigated: challenge`). That
   is not an auth failure; MCP with a valid key still works.
